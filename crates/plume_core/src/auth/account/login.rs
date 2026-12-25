@@ -218,7 +218,7 @@ impl Account {
                     log::warn!(
                         "Apple refused the Anisette identity, trying another ({refused}/{MAX_REFUSED_IDENTITIES})"
                     );
-                    let state = anisette.config.configuration_path().join("state.plist");
+                    let state = anisette.config.configuration_path().join("state-v2.plist");
                     let _ = std::fs::remove_file(state);
                     let fresh = anisette.refresh().await?;
                     *self.anisette.lock().await = fresh;

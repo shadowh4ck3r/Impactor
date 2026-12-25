@@ -64,7 +64,7 @@ impl AnisetteData {
                 "X-Apple-App-Info".to_owned(),
                 "com.apple.gs.xcode.auth".to_owned(),
             );
-            headers.insert("X-Xcode-Version".to_owned(), "16.4 (16F6)".to_owned());
+            headers.insert("X-Xcode-Version".to_owned(), "14.2 (14C18)".to_owned());
         }
 
         if cpd {

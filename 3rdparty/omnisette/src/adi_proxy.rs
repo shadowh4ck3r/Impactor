@@ -123,9 +123,9 @@ pub trait ConfigurableADIProxy: ADIProxy {
 
 pub const AKD_USER_AGENT: &str = "akd/1.0 CFNetwork/808.1.4";
 pub const LOOKUP_CLIENT_INFO: &str =
-    "<Mac15,3> <Mac OS X;15.5;24F74> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
+    "<MacBookPro18,3> <Mac OS X;26.6;25F84> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
 /// User-Agent for GrandSlam (GsService2) requests, matching the OS in LOOKUP_CLIENT_INFO.
-pub const GSA_USER_AGENT: &str = "akd/1.0 CFNetwork/3826.500.131 Darwin/24.5.0";
+pub const GSA_USER_AGENT: &str = "AuthKit/1 (Macintosh; OS X 26.6) (com.apple.akd/1.0)";
 
 /// Client descriptor sent to Apple. Override with IMPACTOR_CLIENT_INFO.
 pub fn gsa_client_info() -> String {

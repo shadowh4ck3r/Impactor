@@ -2,7 +2,7 @@
 
 use std::{collections::HashMap, fs, io::Cursor, path::PathBuf, time::Duration};
 
-use crate::adi_proxy::LOOKUP_CLIENT_INFO;
+use crate::adi_proxy::{gsa_client_info, gsa_user_agent};
 use async_trait::async_trait;
 use base64::Engine;
 use base64::engine::general_purpose;
@@ -212,7 +212,7 @@ impl AnisetteClient {
 
         builder
             .header("X-Mme-Client-Info", client_info)
-            .header("User-Agent", &self.client_info.user_agent)
+            .header("User-Agent", gsa_user_agent())
             .header("Content-Type", "text/x-xml-plist")
             .header("X-Apple-I-MD-LU", encode_hex(&state.md_lu()))
             .header("X-Mme-Device-Id", state.device_id())
@@ -293,7 +293,7 @@ impl AnisetteClient {
             .build_apple_request(
                 &state,
                 http_client.get("https://gsa.apple.com/grandslam/GsService2/lookup"),
-                LOOKUP_CLIENT_INFO,
+                &gsa_client_info(),
             )
             .send()
             .await?
@@ -374,7 +374,7 @@ impl AnisetteClient {
                             .build_apple_request(
                                 state,
                                 http_client.post(start_provisioning_url),
-                                &self.client_info.client_info,
+                                &gsa_client_info(),
                             )
                             .body(plist_to_string(&body_data)?)
                             .send()
@@ -417,7 +417,7 @@ impl AnisetteClient {
                             .build_apple_request(
                                 state,
                                 http_client.post(end_provisioning_url),
-                                &self.client_info.client_info,
+                                &gsa_client_info(),
                             )
                             .body(plist_to_string(&body_data)?)
                             .send()
@@ -528,7 +528,7 @@ impl RemoteAnisetteProviderV3 {
         fs::create_dir_all(&self.configuration_path)?;
 
         // Reloaded on every attempt so a failed server cannot leave partial state behind.
-        let config_path = self.configuration_path.join("state.plist");
+        let config_path = self.configuration_path.join("state-v2.plist");
         let state = self
             .state
             .insert(plist::from_file(&config_path).unwrap_or_else(|_| AnisetteState::new()));

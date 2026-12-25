@@ -57,10 +57,10 @@ pub enum AnisetteError {
 
 pub const DEFAULT_ANISETTE_URL: &str = "https://ani.f1sh.me/";
 
-pub const DEFAULT_ANISETTE_URL_V3: &str = "https://ani.sidestore.io";
+pub const DEFAULT_ANISETTE_URL_V3: &str = "https://mac-ani.jkcoxson.com";
 
 /// Tried in order when the default v3 server cannot be used.
-pub const FALLBACK_ANISETTE_URLS_V3: &[&str] = &["https://mac-ani.jkcoxson.com"];
+pub const FALLBACK_ANISETTE_URLS_V3: &[&str] = &["https://ani.sidestore.io"];
 
 #[derive(Clone, Debug)]
 pub struct AnisetteConfiguration {
