@@ -43,6 +43,9 @@ macro_rules! plist_get_string {
     }};
 }
 
+/// New Anisette identities to try when Apple refuses one.
+const MAX_REFUSED_IDENTITIES: usize = 20;
+
 impl Account {
     pub async fn login(
         appleid_closure: impl Fn() -> Result<(String, String), String>,
@@ -152,8 +155,6 @@ impl Account {
         let a: Vec<u8> = (0..32).map(|_| rand::random::<u8>()).collect();
         let a_pub = srp_client.compute_public_ephemeral(&a);
 
-        let anisette = self.get_anisette().await;
-
         let mut gsa_headers = HeaderMap::new();
         gsa_headers.insert(
             "Content-Type",
@@ -164,40 +165,67 @@ impl Account {
             "User-Agent",
             HeaderValue::from_str(&omnisette::adi_proxy::gsa_user_agent()).unwrap(),
         );
+        // Apple answers -20970 to a password exchange that does not name its app.
         gsa_headers.insert(
-            "X-MMe-Client-Info",
-            HeaderValue::from_str(&anisette.get_header("x-mme-client-info")?).unwrap(),
+            "X-Apple-I-Client-Bundle-Id",
+            HeaderValue::from_static("dev.khcrysalis.PlumeImpactor"),
+        );
+        gsa_headers.insert(
+            "X-Apple-Client-App-Name",
+            HeaderValue::from_static("Impactor"),
         );
 
         let header = RequestHeader {
             version: "1.0.1".to_string(),
         };
-        let init_body = InitRequestBody {
-            a_pub: plist::Value::Data(a_pub),
-            cpd: anisette.to_plist(true, false, false),
-            operation: "init".to_string(),
-            ps: vec!["s2k".to_string(), "s2k_fo".to_string()],
-            username: username_for_spd.clone(),
+
+        let mut refused = 0;
+        let (res, anisette) = loop {
+            let anisette = self.get_anisette().await;
+            gsa_headers.insert(
+                "X-MMe-Client-Info",
+                HeaderValue::from_str(&anisette.get_header("x-mme-client-info")?).unwrap(),
+            );
+
+            let init_packet = InitRequest {
+                header: header.clone(),
+                request: InitRequestBody {
+                    a_pub: plist::Value::Data(a_pub.clone()),
+                    cpd: anisette.to_plist(true, false, false),
+                    operation: "init".to_string(),
+                    ps: vec!["s2k".to_string(), "s2k_fo".to_string()],
+                    username: username_for_spd.clone(),
+                },
+            };
+
+            let mut buffer = Vec::new();
+            plist::to_writer_xml(&mut buffer, &init_packet)?;
+
+            let res = self
+                .client
+                .post(GSA_ENDPOINT)
+                .headers(gsa_headers.clone())
+                .body(buffer)
+                .send()
+                .await;
+
+            let res = parse_response(res).await?;
+            match check_error(&res) {
+                Ok(()) => break (res, anisette),
+                // -29004 refuses this Anisette identity, so provision a new one.
+                Err(Error::AuthSrpWithMessage(-29004, _)) if refused < MAX_REFUSED_IDENTITIES => {
+                    refused += 1;
+                    log::warn!(
+                        "Apple refused the Anisette identity, trying another ({refused}/{MAX_REFUSED_IDENTITIES})"
+                    );
+                    let state = anisette.config.configuration_path().join("state.plist");
+                    let _ = std::fs::remove_file(state);
+                    let fresh = anisette.refresh().await?;
+                    *self.anisette.lock().await = fresh;
+                }
+                Err(err) => return Err(err),
+            }
         };
-
-        let init_packet = InitRequest {
-            header: header.clone(),
-            request: init_body,
-        };
-
-        let mut buffer = Vec::new();
-        plist::to_writer_xml(&mut buffer, &init_packet)?;
-
-        let res = self
-            .client
-            .post(GSA_ENDPOINT)
-            .headers(gsa_headers.clone())
-            .body(buffer)
-            .send()
-            .await;
-
-        let res = parse_response(res).await?;
-        check_error(&res)?;
 
         let salt = res.get("s").unwrap().as_data().unwrap();
         let b_pub = res.get("B").unwrap().as_data().unwrap();
