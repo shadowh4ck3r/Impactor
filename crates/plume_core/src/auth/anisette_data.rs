@@ -49,23 +49,14 @@ impl AnisetteData {
         }
 
         let mut headers = self.base_headers.clone();
-        let old_client_info = headers.remove("X-Mme-Client-Info");
+        headers.remove("X-Mme-Client-Info");
 
+        // The Anisette server's descriptor may be stale, so it is not forwarded to Apple.
         if client_info {
-            let client_info = match old_client_info {
-                Some(v) => {
-                    let temp = v.as_str();
-
-                    temp.replace(
-                        temp.split('<').nth(3).unwrap().split('>').nth(0).unwrap(),
-                        "com.apple.AuthKit/1 (com.apple.akd/1.0)",
-                    )
-                }
-                None => {
-                    return headers;
-                }
-            };
-            headers.insert("X-Mme-Client-Info".to_owned(), client_info.to_owned());
+            headers.insert(
+                "X-Mme-Client-Info".to_owned(),
+                omnisette::adi_proxy::gsa_client_info(),
+            );
         }
 
         if app_info {
@@ -73,7 +64,7 @@ impl AnisetteData {
                 "X-Apple-App-Info".to_owned(),
                 "com.apple.gs.xcode.auth".to_owned(),
             );
-            headers.insert("X-Xcode-Version".to_owned(), "11.2 (11B41)".to_owned());
+            headers.insert("X-Xcode-Version".to_owned(), "16.4 (16F6)".to_owned());
         }
 
         if cpd {

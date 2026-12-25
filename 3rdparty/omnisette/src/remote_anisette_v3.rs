@@ -1,6 +1,6 @@
 // Implementing the SideStore Anisette v3 protocol
 
-use std::{collections::HashMap, fs, io::Cursor, path::PathBuf};
+use std::{collections::HashMap, fs, io::Cursor, path::PathBuf, time::Duration};
 
 use crate::adi_proxy::LOOKUP_CLIENT_INFO;
 use async_trait::async_trait;
@@ -8,7 +8,7 @@ use base64::Engine;
 use base64::engine::general_purpose;
 use chrono::{DateTime, SubsecRound, Utc};
 use futures_util::{SinkExt, stream::StreamExt};
-use log::debug;
+use log::{debug, warn};
 use plist::{Data, Dictionary};
 use reqwest::{Client, ClientBuilder, RequestBuilder};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -17,7 +17,9 @@ use std::fmt::Write;
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 use uuid::Uuid;
 
-use crate::{AnisetteError, anisette_headers_provider::AnisetteHeadersProvider};
+use crate::{
+    AnisetteError, FALLBACK_ANISETTE_URLS_V3, anisette_headers_provider::AnisetteHeadersProvider,
+};
 
 fn plist_to_string<T: serde::Serialize>(value: &T) -> Result<String, plist::Error> {
     plist_to_buf(value).map(|val| String::from_utf8(val).unwrap())
@@ -181,6 +183,8 @@ fn make_reqwest() -> Result<Client, AnisetteError> {
     Ok(ClientBuilder::new()
         .http1_title_case_headers()
         .danger_accept_invalid_certs(true) // TODO: pin the apple certificate
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(20))
         .build()?)
 }
 
@@ -192,6 +196,7 @@ impl AnisetteClient {
             .get(path)
             .send()
             .await?
+            .error_for_status()?
             .json::<AnisetteClientInfo>()
             .await?;
         Ok(AnisetteClient { client_info, url })
@@ -263,7 +268,7 @@ impl AnisetteClient {
                 if message.contains("-45061") {
                     Err(AnisetteError::AnisetteNotProvisioned)
                 } else {
-                    panic!("Unknown error {}", message)
+                    Err(anyhow::anyhow!("Anisette server error: {message}").into())
                 }
             }
             AnisetteHeaders::Headers {
@@ -291,7 +296,8 @@ impl AnisetteClient {
                 LOOKUP_CLIENT_INFO,
             )
             .send()
-            .await?;
+            .await?
+            .error_for_status()?;
         let text = resp.text().await?;
 
         let protocol_val = plist::Value::from_reader(Cursor::new(text.as_str()))?;
@@ -338,8 +344,9 @@ impl AnisetteClient {
         }
 
         loop {
-            let Some(Ok(data)) = connection.next().await else {
-                continue;
+            let data = match connection.next().await {
+                Some(data) => data?,
+                None => break,
             };
             if data.is_text() {
                 let txt = data.to_text().unwrap();
@@ -371,7 +378,8 @@ impl AnisetteClient {
                             )
                             .body(plist_to_string(&body_data)?)
                             .send()
-                            .await?;
+                            .await?
+                            .error_for_status()?;
                         let text = resp.text().await?;
 
                         let protocol_val = plist::Value::from_reader(Cursor::new(text.as_str()))?;
@@ -413,7 +421,8 @@ impl AnisetteClient {
                             )
                             .body(plist_to_string(&body_data)?)
                             .send()
-                            .await?;
+                            .await?
+                            .error_for_status()?;
                         let text = resp.text().await?;
 
                         let protocol_val = plist::Value::from_reader(Cursor::new(text.as_str()))?;
@@ -454,12 +463,17 @@ impl AnisetteClient {
             }
         }
 
+        if !state.is_provisioned() {
+            return Err(anyhow::anyhow!("Anisette server closed during provisioning").into());
+        }
+
         Ok(())
     }
 }
 
 pub struct RemoteAnisetteProviderV3 {
     client_url: String,
+    fallback_urls: Vec<String>,
     client: Option<AnisetteClient>,
     pub state: Option<AnisetteState>,
     configuration_path: PathBuf,
@@ -474,11 +488,66 @@ impl RemoteAnisetteProviderV3 {
     ) -> RemoteAnisetteProviderV3 {
         RemoteAnisetteProviderV3 {
             client_url: url,
+            fallback_urls: FALLBACK_ANISETTE_URLS_V3
+                .iter()
+                .map(|u| u.to_string())
+                .collect(),
             client: None,
             state: None,
             configuration_path,
             serial,
         }
+    }
+}
+
+impl RemoteAnisetteProviderV3 {
+    /// Servers to try, in order. IMPACTOR_ANISETTE_URL replaces the whole list.
+    fn candidate_urls(&self) -> Vec<String> {
+        if let Ok(url) = std::env::var("IMPACTOR_ANISETTE_URL") {
+            return vec![url.trim_end_matches('/').to_string()];
+        }
+
+        let mut urls = vec![self.client_url.trim_end_matches('/').to_string()];
+        for url in &self.fallback_urls {
+            if !urls.contains(url) {
+                urls.push(url.clone());
+            }
+        }
+        urls
+    }
+
+    async fn headers_from(
+        &mut self,
+        url: &str,
+    ) -> Result<HashMap<String, String>, AnisetteError> {
+        if self.client.as_ref().is_none_or(|c| c.url != url) {
+            self.client = Some(AnisetteClient::new(url.to_string()).await?);
+        }
+        let client = self.client.as_ref().unwrap();
+
+        fs::create_dir_all(&self.configuration_path)?;
+
+        // Reloaded on every attempt so a failed server cannot leave partial state behind.
+        let config_path = self.configuration_path.join("state.plist");
+        let state = self
+            .state
+            .insert(plist::from_file(&config_path).unwrap_or_else(|_| AnisetteState::new()));
+
+        if !state.is_provisioned() {
+            client.provision(state).await?;
+            plist::to_file_xml(&config_path, state)?;
+        }
+        let data = match client.get_headers(state).await {
+            Ok(data) => data,
+            Err(AnisetteError::AnisetteNotProvisioned) => {
+                state.adi_pb = None;
+                client.provision(state).await?;
+                plist::to_file_xml(&config_path, state)?;
+                client.get_headers(state).await?
+            }
+            Err(err) => return Err(err),
+        };
+        Ok(data.get_headers(self.serial.clone()))
     }
 }
 
@@ -488,41 +557,17 @@ impl AnisetteHeadersProvider for RemoteAnisetteProviderV3 {
         &mut self,
         _skip_provisioning: bool,
     ) -> Result<HashMap<String, String>, AnisetteError> {
-        if self.client.is_none() {
-            self.client = Some(AnisetteClient::new(self.client_url.clone()).await?);
-        }
-        let client = self.client.as_ref().unwrap();
-
-        fs::create_dir_all(&self.configuration_path)?;
-
-        let config_path = self.configuration_path.join("state.plist");
-        if self.state.is_none() {
-            self.state = Some(if let Ok(text) = plist::from_file(&config_path) {
-                text
-            } else {
-                AnisetteState::new()
-            });
-        }
-
-        let state = self.state.as_mut().unwrap();
-        if !state.is_provisioned() {
-            client.provision(state).await?;
-            plist::to_file_xml(&config_path, state)?;
-        }
-        let data = match client.get_headers(&state).await {
-            Ok(data) => data,
-            Err(err) => {
-                if matches!(err, AnisetteError::AnisetteNotProvisioned) {
-                    state.adi_pb = None;
-                    client.provision(state).await?;
-                    plist::to_file_xml(config_path, state)?;
-                    client.get_headers(&state).await?
-                } else {
-                    panic!()
+        let mut last_error = AnisetteError::Misc;
+        for url in self.candidate_urls() {
+            match self.headers_from(&url).await {
+                Ok(headers) => return Ok(headers),
+                Err(err) => {
+                    warn!("Anisette server {url} failed: {err}");
+                    last_error = err;
                 }
             }
-        };
-        Ok(data.get_headers(self.serial.clone()))
+        }
+        Err(last_error)
     }
 }
 

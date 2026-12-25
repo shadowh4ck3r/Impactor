@@ -18,8 +18,12 @@ pub async fn parse_response(
     let status = res.status();
     
     if !status.is_success() {
+        let url = res.url().to_string();
+        let headers = format!("{:?}", res.headers());
+        let body: String = res.text().await.unwrap_or_default().chars().take(500).collect();
+        log::error!("GrandSlam {status} from {url}\nheaders: {headers}\nbody: {body}");
         return Err(Error::GeneralHttpError {
-            url: res.url().to_string(),
+            url,
             status: status.as_u16(),
             // body: res.text().await?,
         })

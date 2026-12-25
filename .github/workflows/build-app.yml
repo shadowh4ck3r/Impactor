@@ -1,0 +1,24 @@
+name: Build macOS app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: |
+          cargo build --release -p plumeimpactor
+          mkdir -p dist
+          cp -R package/macos/Impactor.app dist/
+          mkdir -p dist/Impactor.app/Contents/MacOS
+          cp target/release/plumeimpactor dist/Impactor.app/Contents/MacOS/Impactor
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 2.7.3" -c "Set :CFBundleVersion 2.7.3" dist/Impactor.app/Contents/Info.plist
+          codesign --force --deep --sign - dist/Impactor.app
+          ditto -c -k --keepParent dist/Impactor.app dist/Impactor.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Impactor-macos
+          path: dist/Impactor.zip

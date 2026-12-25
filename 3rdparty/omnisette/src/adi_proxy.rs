@@ -123,7 +123,19 @@ pub trait ConfigurableADIProxy: ADIProxy {
 
 pub const AKD_USER_AGENT: &str = "akd/1.0 CFNetwork/808.1.4";
 pub const LOOKUP_CLIENT_INFO: &str =
-    "<MacBookPro13,2> <macOS;13.1;22C65> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
+    "<Mac15,3> <macOS;15.5;24F74> <com.apple.AuthKit/1 (com.apple.akd/1.0)>";
+/// User-Agent for GrandSlam (GsService2) requests, matching the OS in LOOKUP_CLIENT_INFO.
+pub const GSA_USER_AGENT: &str = "akd/1.0 CFNetwork/3826.500.131 Darwin/24.5.0";
+
+/// Client descriptor sent to Apple. Override with IMPACTOR_CLIENT_INFO.
+pub fn gsa_client_info() -> String {
+    std::env::var("IMPACTOR_CLIENT_INFO").unwrap_or_else(|_| LOOKUP_CLIENT_INFO.to_string())
+}
+
+/// User-Agent sent to Apple. Override with IMPACTOR_USER_AGENT.
+pub fn gsa_user_agent() -> String {
+    std::env::var("IMPACTOR_USER_AGENT").unwrap_or_else(|_| GSA_USER_AGENT.to_string())
+}
 pub const DS_ID: i64 = -2;
 pub const IDENTIFIER_LENGTH: usize = 16;
 pub type Identifier = [u8; IDENTIFIER_LENGTH];
