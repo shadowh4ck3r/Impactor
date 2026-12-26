@@ -40,12 +40,12 @@ impl PlumeTheme {
         Theme::custom(
             "Plume Dark".to_string(),
             iced::theme::Palette {
-                background: color!(0x282021),
-                text: color!(0xf2d5cf),
-                primary: color!(0xd3869b),
-                success: color!(0xd9a6b3),
-                danger: color!(0xe78a8a),
-                warning: color!(0xf4b8c4),
+                background: color!(0x1e120e),
+                text: color!(0xf6ebe3),
+                primary: color!(0xa66bff),
+                success: color!(0xc9a2ff),
+                danger: color!(0xe7796f),
+                warning: color!(0xf0b27a),
             },
         )
     }

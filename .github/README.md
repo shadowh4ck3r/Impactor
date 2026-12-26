@@ -1,4 +1,6 @@
 # Impactor
+> **PurpleReign** is the new name of this maintained fork, based on [Impactor](https://github.com/claration/Impactor) by claration.
+
 
 > [!IMPORTANT]
 > **Maintained fork.** This is [@shadowh4ck3r](https://github.com/shadowh4ck3r)'s fork ([shadowh4ck3r/Impactor](https://github.com/shadowh4ck3r/Impactor)) of [claration/Impactor](https://github.com/claration/Impactor), the original project by [claration](https://github.com/claration). Upstream is archived at v2.7.3, where Apple ID sign-in no longer works. This fork restores it, including the HTTP 503 error from `https://gsa.apple.com/grandslam/GsService2`. See [Fork Changelog](#fork-changelog).

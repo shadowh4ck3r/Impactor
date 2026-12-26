@@ -179,12 +179,23 @@ impl AnisetteData {
     }
 }
 
-fn make_reqwest() -> Result<Client, AnisetteError> {
-    Ok(ClientBuilder::new()
+fn builder() -> ClientBuilder {
+    ClientBuilder::new()
         .http1_title_case_headers()
-        .danger_accept_invalid_certs(true) // TODO: pin the apple certificate
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(20))
+}
+
+/// For Anisette servers: normal certificate checks.
+fn make_reqwest() -> Result<Client, AnisetteError> {
+    Ok(builder().build()?)
+}
+
+/// For Apple's provisioning endpoints, which chain to Apple's own root.
+fn make_apple_reqwest() -> Result<Client, AnisetteError> {
+    const APPLE_ROOT: &[u8] = include_bytes!("../../../crates/plume_core/src/apple_root.der");
+    Ok(builder()
+        .add_root_certificate(reqwest::Certificate::from_der(APPLE_ROOT)?)
         .build()?)
 }
 
@@ -288,7 +299,7 @@ impl AnisetteClient {
 
     pub async fn provision(&self, state: &mut AnisetteState) -> Result<(), AnisetteError> {
         debug!("Provisioning Anisette");
-        let http_client = make_reqwest()?;
+        let http_client = make_apple_reqwest()?;
         let resp = self
             .build_apple_request(
                 &state,
@@ -365,7 +376,7 @@ impl AnisetteClient {
                             .await?;
                     }
                     ProvisionInput::GiveStartProvisioningData => {
-                        let http_client = make_reqwest()?;
+                        let http_client = make_apple_reqwest()?;
                         let body_data = ProvisionBodyData {
                             header: Dictionary::new(),
                             request: Dictionary::new(),
@@ -408,7 +419,7 @@ impl AnisetteClient {
                             .await?;
                     }
                     ProvisionInput::GiveEndProvisioningData { cpim } => {
-                        let http_client = make_reqwest()?;
+                        let http_client = make_apple_reqwest()?;
                         let body_data = ProvisionBodyData {
                             header: Dictionary::new(),
                             request: Dictionary::from_iter([("cpim", cpim)].into_iter()),
@@ -504,7 +515,11 @@ impl RemoteAnisetteProviderV3 {
     /// Servers to try, in order. IMPACTOR_ANISETTE_URL replaces the whole list.
     fn candidate_urls(&self) -> Vec<String> {
         if let Ok(url) = std::env::var("IMPACTOR_ANISETTE_URL") {
-            return vec![url.trim_end_matches('/').to_string()];
+            return url
+                .split(',')
+                .map(|u| u.trim().trim_end_matches('/').to_string())
+                .filter(|u| !u.is_empty())
+                .collect();
         }
 
         let mut urls = vec![self.client_url.trim_end_matches('/').to_string()];

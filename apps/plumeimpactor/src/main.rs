@@ -12,14 +12,15 @@ mod certificate_reset;
 mod defaults;
 mod macos_app;
 mod refresh;
+mod remote_config;
 mod relaunch;
 mod screen;
 mod startup;
 mod subscriptions;
 mod tray;
 
-pub const APP_NAME: &str = "Impactor";
-pub const APP_NAME_VERSIONED: &str = concat!("Impactor", " - Version ", env!("CARGO_PKG_VERSION"));
+pub const APP_NAME: &str = "PurpleReign";
+pub const APP_NAME_VERSIONED: &str = concat!("PurpleReign", " - Version ", env!("CARGO_PKG_VERSION"));
 
 fn main() -> iced::Result {
     env_logger::init();
@@ -51,6 +52,9 @@ fn main() -> iced::Result {
         }
     };
 
+    // Must run before any thread is started: it sets environment variables.
+    remote_config::apply(&defaults::get_data_path());
+
     // For tray on linux.
     #[cfg(target_os = "linux")]
     {
@@ -60,7 +64,7 @@ fn main() -> iced::Result {
     // For notifications on macOS.
     #[cfg(target_os = "macos")]
     {
-        notify_rust::get_bundle_identifier_or_default("Impactor");
+        notify_rust::get_bundle_identifier_or_default("PurpleReign");
         notify_rust::set_application("dev.khcrysalis.PlumeImpactor").ok();
     }
 

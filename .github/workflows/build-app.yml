@@ -2,6 +2,7 @@ name: Build macOS app
 on:
   push:
     branches: [main]
+    paths-ignore: [client-config.json]
   workflow_dispatch:
 jobs:
   build:
@@ -14,15 +15,23 @@ jobs:
       - run: |
           cargo build --release -p plumeimpactor --target aarch64-apple-darwin
           cargo build --release -p plumeimpactor --target x86_64-apple-darwin
-          mkdir -p dist
-          cp -R package/macos/Impactor.app dist/
-          mkdir -p dist/Impactor.app/Contents/MacOS
-          lipo -create -output dist/Impactor.app/Contents/MacOS/Impactor target/aarch64-apple-darwin/release/plumeimpactor target/x86_64-apple-darwin/release/plumeimpactor
-          lipo -info dist/Impactor.app/Contents/MacOS/Impactor
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 2.8.0" -c "Set :CFBundleVersion 2.8.0" dist/Impactor.app/Contents/Info.plist
-          codesign --force --deep --sign - dist/Impactor.app
-          ditto -c -k --keepParent dist/Impactor.app dist/Impactor.zip
+          mkdir -p dist/dmg
+          APP=dist/dmg/PurpleReign.app
+          cp -R package/macos/Impactor.app "$APP"
+          mkdir -p "$APP/Contents/MacOS"
+          lipo -create -output "$APP/Contents/MacOS/PurpleReign" target/aarch64-apple-darwin/release/plumeimpactor target/x86_64-apple-darwin/release/plumeimpactor
+          lipo -info "$APP/Contents/MacOS/PurpleReign"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 3.0.0" -c "Set :CFBundleVersion 3.0.0" "$APP/Contents/Info.plist"
+          codesign --force --deep --sign - "$APP"
+          brew install create-dmg
+          create-dmg --volname PurpleReign \
+            --volicon "$APP/Contents/Resources/AppIcon.icns" \
+            --background package/macos/background.png \
+            --window-size 660 400 --icon-size 110 \
+            --icon PurpleReign.app 170 200 \
+            --app-drop-link 490 200 \
+            dist/PurpleReign.dmg dist/dmg
       - uses: actions/upload-artifact@v4
         with:
-          name: Impactor-macos-universal
-          path: dist/Impactor.zip
+          name: PurpleReign-macos-universal
+          path: dist/PurpleReign.dmg

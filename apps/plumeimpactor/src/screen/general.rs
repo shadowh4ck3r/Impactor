@@ -98,14 +98,14 @@ impl GeneralScreen {
             button(appearance::icon_text(
                 appearance::STAR,
                 t!("star_us"),
-                Some(Color::from_rgb(1.0, 0.75, 0.8)),
+                Some(Color::from_rgb(0.79, 0.64, 1.0)),
             ))
             .on_press(Message::OpenGitHub)
             .style(iced::widget::button::text),
             button(appearance::icon_text(
                 appearance::STAR,
                 t!("donate"),
-                Some(Color::from_rgb(1.0, 0.75, 0.8)),
+                Some(Color::from_rgb(0.79, 0.64, 1.0)),
             ))
             .on_press(Message::OpenDonate)
             .style(iced::widget::button::text)

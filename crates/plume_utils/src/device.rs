@@ -161,6 +161,18 @@ impl Device {
         Ok(())
     }
 
+    /// Writes this computer's pairing record for the device to `path`.
+    pub async fn export_pairing_file(&self, path: &std::path::Path) -> Result<(), Error> {
+        if self.usbmuxd_device.is_none() {
+            return Err(Error::Other("Device is not connected".to_string()));
+        }
+        let mut usbmuxd = UsbmuxdConnection::default().await?;
+        let mut pairing_file = usbmuxd.get_pair_record(&self.udid).await?;
+        pairing_file.udid = Some(self.udid.clone());
+        std::fs::write(path, pairing_file.serialize()?)?;
+        Ok(())
+    }
+
     pub async fn install_pairing_record(
         &self,
         identifier: &String,

@@ -7,15 +7,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>English</string>
 	<key>CFBundleDisplayName</key>
-	<string>Impactor</string>
+	<string>PurpleReign</string>
 	<key>CFBundleExecutable</key>
-	<string>Impactor</string>
+	<string>PurpleReign</string>
 	<key>CFBundleIdentifier</key>
 	<string>dev.khcrysalis.PlumeImpactor</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Impactor</string>
+	<string>PurpleReign</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -30,10 +30,8 @@
 	<true/>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
-	<key>CFBundleIconName</key>
-	<string>AppIcon</string>
 	<key>NSHumanReadableCopyright</key>
-	<string>Copyright © 2026 CLARATION</string>
+	<string>PurpleReign by shadowh4ck3r. Based on Impactor, Copyright © 2026 CLARATION</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 </dict>

@@ -47,6 +47,8 @@ pub enum Message {
     PairResult(Result<(), String>),
     InstallPairingResult(String, Result<(), String>),
     ToggleRPPairing(bool),
+    ExportPairingFile,
+    ExportPairingResult(Option<Result<(), String>>),
 }
 
 #[derive(Debug, Clone)]
@@ -184,6 +186,36 @@ impl UtilitiesScreen {
                     Task::none()
                 }
             }
+            Message::ExportPairingFile => {
+                let Some(device) = self.device.clone() else {
+                    return Task::none();
+                };
+                Task::perform(
+                    async move {
+                        let file = rfd::AsyncFileDialog::new()
+                            .set_file_name(format!("{}.mobiledevicepairing", device.udid))
+                            .save_file()
+                            .await?;
+                        let path = file.path().to_path_buf();
+                        std::thread::spawn(move || {
+                            let rt = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
+                            rt.block_on(device.export_pairing_file(&path))
+                                .map_err(|e| format!("Failed to export pairing file: {}", e))
+                        })
+                        .join()
+                        .ok()
+                    },
+                    Message::ExportPairingResult,
+                )
+            }
+            Message::ExportPairingResult(result) => {
+                self.status_message = match result {
+                    Some(Ok(())) => Some(StatusMessage::success("Pairing file exported")),
+                    Some(Err(e)) => Some(StatusMessage::error(e)),
+                    None => None,
+                };
+                Task::none()
+            }
             Message::Trust => {
                 self.trust_loading = true;
                 self.status_message = None;
@@ -299,6 +331,12 @@ impl UtilitiesScreen {
                         .width(iced::Length::Fill),
                 ]
                 .spacing(appearance::THEME_PADDING),
+            );
+            content = content.push(
+                button(text("Export Pairing File").align_x(Center))
+                    .on_press(Message::ExportPairingFile)
+                    .style(appearance::s_button)
+                    .width(iced::Length::Fill),
             );
         }
 
