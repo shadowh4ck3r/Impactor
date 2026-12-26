@@ -1,5 +1,10 @@
 # Impactor
 
+> [!IMPORTANT]
+> **Maintained fork.** This is [@shadowh4ck3r](https://github.com/shadowh4ck3r)'s fork ([shadowh4ck3r/Impactor](https://github.com/shadowh4ck3r/Impactor)) of [claration/Impactor](https://github.com/claration/Impactor), the original project by [claration](https://github.com/claration). Upstream is archived at v2.7.3, where Apple ID sign-in no longer works. This fork restores it, including the HTTP 503 error from `https://gsa.apple.com/grandslam/GsService2`. See [Fork Changelog](#fork-changelog).
+>
+> The badges, release links, Flathub and Homebrew packages below belong to upstream and **do not include these fixes**. Get this fork's macOS build from [Actions](https://github.com/shadowh4ck3r/Impactor/actions).
+
 [![GitHub Release](https://img.shields.io/github/v/release/claration/Impactor?include_prereleases)](https://github.com/claration/Impactor/releases)
 [![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/claration/Impactor/total)](https://github.com/claration/Impactor/releases)
 [![GitHub License](https://img.shields.io/github/license/claration/Impactor?color=%23C96FAD)](https://github.com/claration/Impactor/blob/main/LICENSE)
@@ -56,6 +61,18 @@ Visit [releases](https://github.com/claration/impactor/releases) and get the lat
 brew install --cask impactor
 ```
 
+## Fork Changelog
+
+### 2.8.0
+
+- **GrandSlam HTTP 503:** client info now spells the OS `Mac OS X`, because Apple rejects `macOS`.
+- **Error -20970 (false "incorrect password"):** the password exchange now names the app. Refused Anisette identities are replaced automatically, up to 20 times.
+- **Error -22410 at 2FA:** Anisette setup, Apple ID sign-in and 2FA now use one consistent device identity ([`3c083a0`](https://github.com/shadowh4ck3r/Impactor/commit/3c083a0)).
+- **Anisette:** added a fallback server, and server errors no longer crash the app.
+- **Builds:** GitHub Actions produces a universal (Apple silicon and Intel) macOS app.
+
+Sign-in and sideloading were confirmed working on macOS on 26 December 2026. Windows and Linux are untested. Apple can change its sign-in at any time.
+
 ## How it works
 
 How it works is that we try to replicate what [Xcode](https://developer.apple.com/xcode/) would do but in our own application, by using your Apple Account (which serves the purpose of being a "Developer") so we can request certificates, provisioning profiles, and register your device from Apple themselves. 
@@ -104,9 +121,15 @@ To properly contribute and test potentially test localizations, you can head ove
 | <img src="https://sponsors.claration.dev/sponsors.png"> |
 | _**"samara is cute" - Vendicated**_ |
 
+## Maintainers
+
+- [claration](https://github.com/claration) – Original creator of [Impactor](https://github.com/claration/Impactor).
+- [@shadowh4ck3r](https://github.com/shadowh4ck3r) – Maintainer of this [fork](https://github.com/shadowh4ck3r/Impactor).
+
 ## Acknowledgements
 
 - [CLARATION](https://github.com/claration) – The maker.
+- [SideInstaller](https://github.com/FrizzleM/SideInstaller) – Research behind the fork's sign-in fixes.
 - [Paige](https://github.com/ssalggnikool) – Icon & flatpak distribution.
 - [SideStore](https://github.com/SideStore/apple-private-apis) – Grandslam auth & Omnisette.
 - [gms.py](https://gist.github.com/JJTech0130/049716196f5f1751b8944d93e73d3452) – Grandslam auth API references.
